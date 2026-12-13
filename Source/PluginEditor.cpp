@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "BinaryData.h"
+#include "SwellLang.h"
 
 namespace swelltape
 {
@@ -13,23 +14,29 @@ constexpr float fracL = 0.9f, fracR = 0.6f;   // remplissage des deux galettes
 constexpr float reelSize = 196.0f;
 const Point<float> centreL { 92.0f + 98.0f, 16.0f + 98.0f }, centreR { 904.0f - 92.0f - 98.0f, 16.0f + 98.0f };
 
-String ageName (float v) { return v < 25 ? "Studio" : v < 50 ? "Vintage" : v < 75 ? "Vieille bande" : "Cassette"; }
+String ageName (float v)
+{
+    return v < 25 ? swell::tr ("Studio", "Studio", "Estudio") : v < 50 ? swell::tr ("Vintage", "Vintage", "Vintage")
+         : v < 75 ? swell::tr ("Old tape", "Vieille bande", "Cinta vieja") : swell::tr ("Cassette", "Cassette", "Casete");
+}
 String ageDetail (float v)
 {
-    return String::fromUTF8 (v < 25 ? "bande 30 ips" : v < 50 ? "bande 15 ips" : v < 75 ? "7,5 ips, usée" : "type I, fatiguée");
+    return v < 25 ? swell::tr ("30 ips tape", "bande 30 ips", "cinta 30 ips") : v < 50 ? swell::tr ("15 ips tape", "bande 15 ips", "cinta 15 ips")
+         : v < 75 ? swell::tr ("7.5 ips, worn", "7,5 ips, usée", "7,5 ips, gastada") : swell::tr ("type I, tired", "type I, fatiguée", "tipo I, cansada");
 }
 String speedDetail (int speed, float age)
 {
     switch (speed)
     {
-        case 1: return "bande 30 ips";
-        case 2: return "bande 15 ips";
-        case 3: return "bande 7,5 ips";
-        case 4: return "cassette";
+        case 1: return swell::tr ("30 ips tape", "bande 30 ips", "cinta 30 ips");
+        case 2: return swell::tr ("15 ips tape", "bande 15 ips", "cinta 15 ips");
+        case 3: return swell::tr ("7.5 ips tape", "bande 7,5 ips", "cinta 7,5 ips");
+        case 4: return swell::tr ("cassette", "cassette", "casete");
         default: return ageDetail (age * 100.0f);
     }
 }
-String commaNumber (float v, int decimals) { return String (v, decimals).replaceCharacter ('.', ','); }
+// Virgule décimale en français et en espagnol, point en anglais.
+String commaNumber (float v, int decimals) { return swell::language() == swell::Lang::en ? String (v, decimals) : String (v, decimals).replaceCharacter ('.', ','); }
 float textWidth (const Font& f, const String& s) { return GlyphArrangement::getStringWidth (f, s); }
 
 void drawChevron (Graphics& g, Point<float> c, float size, int direction, Colour colour)
@@ -306,7 +313,7 @@ void Deck::paint (Graphics& g)
     g.setFont (detailFont); g.setColour (colours::muted);
     g.drawText (detail, Rectangle<float> (x0 + w1, 14.0f, w2 + 2.0f, 20.0f), Justification::centredLeft, false);
     const float wowPct = 0.02f + s.wow * (0.08f + age * 0.9f);
-    const String wowText = s.stop ? String (CharPointer_UTF8 ("Bande arr\xc3\xaat\xc3\xa9" "e")) : "Wow " + commaNumber (wowPct, 2) + " %";
+    const String wowText = s.stop ? swell::tr ("Tape stopped", "Bande arrêtée", "Cinta detenida") : "Wow " + commaNumber (wowPct, 2) + " %";
     g.drawText (wowText, Rectangle<float> (0.0f, 36.0f, bounds.getWidth(), 20.0f), Justification::centred, false);
 }
 
@@ -390,11 +397,12 @@ Editor::Editor (Processor& p)
              fonts.semibold = Typeface::createSystemTypefaceFor (BinaryData::geist_semibold_ttf, BinaryData::geist_semibold_ttfSize),
              fonts)),
       deck (p, fonts),
-      hiss (p, "hiss", "Souffle", fonts), speed (p, "speed", "Vitesse", fonts), output (p, "output", "Sortie", fonts),
+      hiss (p, "hiss", swell::tr ("Hiss", "Souffle", "Siseo"), fonts), speed (p, "speed", swell::tr ("Speed", "Vitesse", "Velocidad"), fonts),
+      output (p, "output", swell::tr ("Output", "Sortie", "Salida"), fonts),
       stopAttachment (*p.params.getParameter ("stop"), [this] (float v)
       {
           stopButton.setToggleState (v > 0.5f, dontSendNotification);
-          stopButton.setButtonText (String::fromUTF8 (v > 0.5f ? "Relancer la bande" : "Arrêt de bande"));
+          stopButton.setButtonText (v > 0.5f ? swell::tr ("Restart tape", "Relancer la bande", "Reanudar cinta") : swell::tr ("Tape stop", "Arrêt de bande", "Parar cinta"));
       }),
       badge (colours::muted, colours::cream)
 {
@@ -529,7 +537,7 @@ void Editor::paint (Graphics& g)
     else { g.setColour (hover == 5 ? colours::cream : colours::muted); g.drawEllipse (dot.reduced (1.0f), 2.0f); }
     g.setColour (hover == 5 ? colours::cream : colours::muted);
     g.setFont (fonts.ui (14.0f));
-    g.drawText ("Plus", plus.withTrimmedLeft (21.0f), Justification::centredLeft, false);
+    g.drawText (swell::tr ("More", "Plus", "Más"), plus.withTrimmedLeft (21.0f), Justification::centredLeft, false);
 }
 
 void Editor::mouseMove (const MouseEvent& e)
@@ -591,9 +599,9 @@ void Editor::showMoreMenu()
     const int current = roundToInt (100.0f * (float) getWidth() / (float) W);
     for (int p : sizePercents)
         sizes.addItem (100 + p, String (p) + " %", true, std::abs (current - p) <= 2);
-    menu.addSubMenu (String::fromUTF8 ("Taille de la fenêtre"), sizes);
+    menu.addSubMenu (swell::tr ("Window size", "Taille de la fenêtre", "Tamaño de la ventana"), sizes);
     menu.addSeparator();
-    menu.addItem (1, CharPointer_UTF8 ("\xc3\x80 propos de Swell Tape"));
+    menu.addItem (1, swell::tr ("About Swell Tape", "À propos de Swell Tape", "Acerca de Swell Tape"));
     menu.addItem (2, "swell-audio.fr");
     menu.addSeparator();
     menu.addItem (99, "Swell Tape " SWELL_VERSION, false);
@@ -604,9 +612,15 @@ void Editor::showMoreMenu()
             safe->setSize (W * (r - 100) / 100, H * (r - 100) / 100);
         else if (r == 1)
             AlertWindow::showMessageBoxAsync (MessageBoxIconType::NoIcon, "Swell Tape " SWELL_VERSION,
-                String (CharPointer_UTF8 ("Bande studio et cassette lo-fi, de Swell Audio.\n\n"
-                                          "Photo des bobines et de la platine : \xc2\xab Studer B67 reel-to-reel audio tape recorder \xc2\xbb, "
-                                          "Robert Taylor (Stirling, ON, Canada), licence CC BY 2.0, d\xc3\xa9" "coup\xc3\xa9" "e et retouch\xc3\xa9" "e.")));
+                swell::tr ("Studio tape and lo-fi cassette, by Swell Audio.\n\n"
+                           "Reel and deck photo: “Studer B67 reel-to-reel audio tape recorder”, "
+                           "Robert Taylor (Stirling, ON, Canada), CC BY 2.0 licence, cropped and retouched.",
+                           "Bande studio et cassette lo-fi, de Swell Audio.\n\n"
+                           "Photo des bobines et de la platine : « Studer B67 reel-to-reel audio tape recorder », "
+                           "Robert Taylor (Stirling, ON, Canada), licence CC BY 2.0, découpée et retouchée.",
+                           "Cinta de estudio y casete lo-fi, de Swell Audio.\n\n"
+                           "Foto de las bobinas y el magnetófono: «Studer B67 reel-to-reel audio tape recorder», "
+                           "Robert Taylor (Stirling, ON, Canadá), licencia CC BY 2.0, recortada y retocada."));
         else if (r == 2)
             URL ("https://swell-audio.fr").launchInDefaultBrowser();
     });
