@@ -42,6 +42,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
       - name: Build VST3 and AU (universal)
         run: cmake --build build --config Release --parallel 3 --target SwellTape_VST3 SwellTape_AU
+      - name: Sign and package macOS bundles
+        run: |
+          mkdir -p package
+          cd build/SwellTape_artefacts/Release
+          for bundle in "AU/Swell Tape.component" "VST3/Swell Tape.vst3"; do
+            codesign --force --deep -s - "$bundle"
+            codesign --verify --deep --strict "$bundle"
+          done
+          ditto -c -k --keepParent VST3 ../../../package/Swell-Tape-macOS-VST3.zip
+          ditto -c -k --keepParent AU ../../../package/Swell-Tape-macOS-AU.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Swell-Tape-macOS
+          path: package/*.zip
+          if-no-files-found: error
