@@ -37,3 +37,11 @@ jobs:
           name: Swell-Tape-Windows
           path: package/Windows
           if-no-files-found: error
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build VST3 and AU (universal)
+        run: cmake --build build --config Release --parallel 3 --target SwellTape_VST3 SwellTape_AU
