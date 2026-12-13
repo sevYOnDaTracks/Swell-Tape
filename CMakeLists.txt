@@ -1,4 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
+# Runtime MSVC statique (comme Swell-EQ) : pas de dépendance à VCRUNTIME140.dll / MSVCP140.dll chez le client.
+# Posé avant project() et FetchContent : JUCE et toutes les dépendances en héritent.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # Mac : binaire universel (Apple Silicon + Intel)
 if(APPLE)
@@ -6,11 +9,10 @@ if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
 endif()
 
-project(SwellTape VERSION 1.0.1)
+project(SwellTape VERSION 1.1.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # JUCE : on réutilise le checkout de Swell Reverse s'il est là, sinon on le télécharge (CI).
 set(SWELL_JUCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Swell-Reverse/JUCE" CACHE PATH "JUCE checkout")
@@ -72,6 +74,9 @@ set(SWELL_DEFS
     SWELL_VERSION="${PROJECT_VERSION}")
 
 target_sources(SwellTape PRIVATE ${SWELL_SOURCES})
+if(MSVC)
+    target_compile_options(SwellTape PRIVATE /utf-8)
+endif()
 target_compile_definitions(SwellTape PUBLIC ${SWELL_DEFS})
 target_link_libraries(SwellTape
     PRIVATE monocypher juce::juce_cryptography juce::juce_audio_utils juce::juce_dsp SwellTapeAssets
@@ -85,6 +90,9 @@ option(SWELL_BUILD_TESTS "Build offline render test" OFF)
 if(SWELL_BUILD_TESTS)
     juce_add_console_app(SwellTapeTest PRODUCT_NAME "SwellTapeTest")
     target_sources(SwellTapeTest PRIVATE Tests/TapeTest.cpp ${SWELL_SOURCES})
+    if(MSVC)
+        target_compile_options(SwellTapeTest PRIVATE /utf-8)
+    endif()
     target_compile_definitions(SwellTapeTest PRIVATE ${SWELL_DEFS} JUCE_MODAL_LOOPS_PERMITTED=1)
     target_link_libraries(SwellTapeTest
         PRIVATE monocypher juce::juce_cryptography juce::juce_audio_utils juce::juce_dsp SwellTapeAssets

@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "SwellLang.h"
 
 namespace swelltape
 {
@@ -35,12 +36,14 @@ AudioProcessorValueTreeState::ParameterLayout Processor::layout()
     l.add (std::make_unique<AudioParameterFloat> (ParameterID { "tone", 1 }, "Tone", NormalisableRange<float> (-10.0f, 10.0f, 0.1f), 0.5f,
                                                   AudioParameterFloatAttributes().withLabel ("dB")));
     l.add (pct ("mix", "Mix", 100.0f));
-    l.add (std::make_unique<AudioParameterFloat> (ParameterID { "output", 1 }, "Sortie", NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f,
+    l.add (std::make_unique<AudioParameterFloat> (ParameterID { "output", 1 }, swell::tr ("Output", "Sortie", "Salida"), NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f,
                                                   AudioParameterFloatAttributes().withLabel ("dB")));
-    l.add (std::make_unique<AudioParameterChoice> (ParameterID { "speed", 1 }, "Vitesse",
-                                                   StringArray { "Suit Age", "30 ips", "15 ips", "7,5 ips", "Cassette" }, 0));
-    l.add (std::make_unique<AudioParameterChoice> (ParameterID { "hiss", 1 }, "Souffle", StringArray { String::fromUTF8 ("Coupé"), "Auto", "Fort" }, 1));
-    l.add (std::make_unique<AudioParameterBool> (ParameterID { "stop", 1 }, String::fromUTF8 ("Arrêt de bande"), false));
+    l.add (std::make_unique<AudioParameterChoice> (ParameterID { "speed", 1 }, swell::tr ("Speed", "Vitesse", "Velocidad"),
+                                                   swell::tr ({ { "Follows Age", "Suit Age", "Sigue Age" }, { "30 ips", "30 ips", "30 ips" }, { "15 ips", "15 ips", "15 ips" },
+                                                                { "7.5 ips", "7,5 ips", "7,5 ips" }, { "Cassette", "Cassette", "Casete" } }), 0));
+    l.add (std::make_unique<AudioParameterChoice> (ParameterID { "hiss", 1 }, swell::tr ("Hiss", "Souffle", "Siseo"),
+                                                   swell::tr ({ { "Off", "Coupé", "Apagado" }, { "Auto", "Auto", "Auto" }, { "High", "Fort", "Alto" } }), 1));
+    l.add (std::make_unique<AudioParameterBool> (ParameterID { "stop", 1 }, swell::tr ("Tape stop", "Arrêt de bande", "Parada de cinta"), false));
     return l;
 }
 
@@ -90,7 +93,24 @@ void Processor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&)
 }
 
 int Processor::getNumPrograms() { return (int) presets().size(); }
-const String Processor::getProgramName (int i) { return isPositiveAndBelow (i, getNumPrograms()) ? String (CharPointer_UTF8 (presets()[(size_t) i].name)) : String(); }
+// Nom affiché du preset dans la langue choisie ; le preset est enregistré par son numéro.
+const String Processor::getProgramName (int i)
+{
+    static const std::array<const char*, 3> names[] {
+        { "Bus glue", "Colle de bus", "Pegamento de bus" },
+        { "Warm vocal", "Voix chaude", "Voz cálida" },
+        { "Pushed drums", "Batterie poussée", "Batería saturada" },
+        { "Round bass", "Basse ronde", "Bajo redondo" },
+        { "Vintage guitar", "Guitare vintage", "Guitarra vintage" },
+        { "1987 demo", "Démo 1987", "Demo 1987" },
+        { "Lo-fi cassette", "Cassette lo-fi", "Casete lo-fi" },
+        { "Forgotten cassette", "Cassette oubliée", "Casete olvidado" },
+    };
+    if (! isPositiveAndBelow (i, getNumPrograms())) return {};
+    jassert ((size_t) getNumPrograms() == std::size (names));
+    if (isPositiveAndBelow (i, (int) std::size (names))) return swell::tr (names[i][0], names[i][1], names[i][2]);
+    return String (CharPointer_UTF8 (presets()[(size_t) i].name));
+}
 
 void Processor::setCurrentProgram (int i)
 {
